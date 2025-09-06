@@ -1,0 +1,8 @@
+azure-functions==1.20.0
+azure-functions-durable==1.2.9
+azure-identity==1.17.1
+azure-monitor-query==1.4.0
+azure-mgmt-datafactory==3.1.0
+azure-storage-blob==12.21.0
+azure-data-tables==12.6.0
+requests==2.32.3

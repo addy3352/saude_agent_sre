@@ -1,0 +1,23 @@
+{
+"scriptFile": "__init__.py",
+"bindings": [
+{
+"authLevel": "anonymous",
+"type": "httpTrigger",
+"direction": "in",
+"name": "req",
+"methods": ["post"],
+"route": "agent-sre/api/triage"
+},
+{
+"type": "http",
+"direction": "out",
+"name": "res"
+},
+{
+"type": "orchestrationClient",
+"direction": "in",
+"name": "starter"
+}
+]
+}
