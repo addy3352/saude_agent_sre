@@ -3,38 +3,44 @@ from datetime import timedelta
 
 
 # Durable orchestrator: classify -> (file-not-found => 1-3 retries with 300s waits) -> rerun or notify
-
-
 def orchestrator_function(context: df.DurableOrchestrationContext):
-data = context.get_input() or {}
-cls = yield context.call_activity("classify_failure", data)
+    event = context.get_input() or {}
+    ctx   = event.get("context", {})
+    cat   = (ctx.get("category") or "Other").lower()
 
+    # Always enrich once (gets real run_id if missing, last error, etc.)
+    ctx = yield context.call_activity("fetch_run_context", ctx)
+    data = context.get_input() or {}
+    cls = yield context.call_activity("classify_failure", data)
 
-if cls.get("category") == "filenotfound":
-for attempt in range(1, 4):
-exists = yield context.call_activity("check_path_exists", data)
-if exists:
-res = yield context.call_activity("rerun_pipeline", data)
-yield context.call_activity("log_decision", {
-"action": "retry", "attempt": attempt, "agent": "sre", "category": "filenotfound", **data
-})
-return res
-# wait 300 seconds before next attempt
-yield context.create_timer(context.current_utc_datetime + timedelta(seconds=300))
-yield context.call_activity("notify", {"level": "warn", "reason": "file_not_found", **data})
-return {"status": "escalated", "category": "filenotfound"}
+    if cat == "filenotfound":
+        # 1–3 waits of 300s; proceed only if path appears
+        for _ in range(3):
+            exists = yield context.call_activity("check_path_exists", ctx)
+            if exists:
+                ok = yield context.call_activity("rerun_pipeline", ctx)
+                return {"result": "rerun-started" if ok else "rerun-failed", "ctx": ctx}
+            yield context.create_timer(context.current_utc_datetime + df.timedelta(seconds=300))
+        yield context.call_activity("notify_admin", {**ctx, "reason": "file still missing"})
+        return {"result": "notified", "ctx": ctx}
 
+    if cat == "transient":
+        # exponential backoff retries
+        for wait in (30, 60, 120):
+            ok = yield context.call_activity("rerun_pipeline", ctx)
+            if ok:
+                return {"result": "rerun-started", "ctx": ctx}
+            yield context.create_timer(context.current_utc_datetime + df.timedelta(seconds=wait))
+        yield context.call_activity("notify_admin", {**ctx, "reason": "retry budget exhausted"})
+        return {"result": "notified", "ctx": ctx}
 
-if cls.get("retryable"):
-res = yield context.call_activity("rerun_pipeline", data)
-yield context.call_activity("log_decision", {
-"action": "retry", "attempt": 1, "agent": "sre", "category": cls.get("category", "transient"), **data
-})
-return res
+    if cat == "auth":
+        yield context.call_activity("notify_admin", {**ctx, "reason": "auth failure"})
+        return {"result": "notified", "ctx": ctx}
 
-
-yield context.call_activity("notify", {"level": "info", "reason": "non_retryable", "category": cls.get("category"), **data})
-return {"status": "not_retried", "category": cls.get("category", "other")}
-
+    # default
+    yield context.call_activity("notify_admin", {**ctx, "reason": "uncategorized"})
+    return {"result": "notified", "ctx": ctx}
+    
 
 main = df.Orchestrator.create(orchestrator_function)

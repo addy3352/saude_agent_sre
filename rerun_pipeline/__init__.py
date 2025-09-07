@@ -13,8 +13,8 @@ ADF = os.getenv("DATAFACTORY_NAME")
 
 
 async def main(data: dict) -> dict:
-pipeline_name = data.get("pipeline_name") or "<pipeline>"
-params = data.get("parameters") or {}
-client = DataFactoryManagementClient(_cred, SUB)
-run_resp = client.pipelines.create_run(resource_group_name=RG, factory_name=ADF, pipeline_name=pipeline_name, parameters=params)
-return {"status": "started", "newRunId": run_resp.run_id}
+    pipeline_name = data.get("pipeline_name") or "<pipeline>"
+    params = data.get("parameters") or {}
+    client = DataFactoryManagementClient(_cred, SUB)
+    run_resp = client.pipelines.create_run(resource_group_name=RG, factory_name=ADF, pipeline_name=pipeline_name, parameters=params)
+    return {"status": "started", "newRunId": run_resp.run_id}

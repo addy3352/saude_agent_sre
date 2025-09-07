@@ -14,11 +14,11 @@ _tbl = _svc.get_table_client(TABLE_DECISIONS)
 
 async def main(data: dict) -> str:
 # Expect fields: action, attempt, agent, category, and identifiers
-pk = data.get("pipeline_name", "sre")
-row = {
-"PartitionKey": pk,
-"RowKey": data.get("run_id", "unknown"),
-"payload": json.dumps(data)[:32000]
+ pk = data.get("pipeline_name", "sre")
+ row = {
+ "PartitionKey": pk,
+ "RowKey": data.get("run_id", "unknown"),
+ "payload": json.dumps(data)[:32000] 
 }
-_tbl.upsert_entity(row)
-return "ok"
+ _tbl.upsert_entity(row)
+ return "ok"
